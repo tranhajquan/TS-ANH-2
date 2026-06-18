@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Anh Milk Tea & Coffee - Hứng Topping</title>
+<style>
+body{margin:0;font-family:Arial,sans-serif;background:linear-gradient(#fff7b2,#d9ffd8);overflow:hidden}
+#start,#end{position:fixed;inset:0;background:#ffffffee;display:flex;flex-direction:column;justify-content:center;align-items:center;z-index:99}
+#end{display:none}
+input,button{padding:12px 16px;font-size:18px;border-radius:10px}
+button{background:#118a43;color:#fff;border:none;cursor:pointer;font-weight:bold;transition:background 0.2s;}
+button:hover{background:#0e6f35;}
+#game{width:100vw;height:100vh;position:relative}
+#top{background:#118a43;color:#fff;padding:10px;text-align:center;font-weight:bold;font-size:24px}
+#score,#timer{position:absolute;top:60px;font-size:22px;font-weight:bold}
+#score{left:10px} #timer{right:10px}
+#combo{position:absolute;top:95px;width:100%;text-align:center;color:red;font-size:28px;font-weight:bold}
+#player{position:absolute;bottom:15px;left:45%;font-size:55px;user-select:none;touch-action:none;}
+#rank{max-height:250px;overflow:auto;width:320px;border:1px solid #ccc;padding:10px;background:#fff;border-radius:8px;margin-bottom:15px;}
+.item {
+  position: absolute;
+  font-size: 40px;
+  user-select: none;
+  z-index: 10;
+}
+</style>
+</head>
+<body>
+<div id="start">
+<h1>🧋 Anh Milk Tea & Coffee</h1>
+<input id="name" placeholder="Nhập tên nhân viên">
+<br><button onclick="startGame()">BẮT ĐẦU CHƠI</button>
+</div>
+
+<div id="game">
+<div id="top">🧋 Anh Milk Tea & Coffee - Hứng Topping</div>
+<div id="score">Điểm: 0</div>
+<div id="timer">60</div>
+<div id="combo"></div>
+<div id="player">🥤</div>
+</div>
+
+<div id="end">
+<h1>Kết thúc</h1>
+<div id="result"></div>
+<h3>🏆 TOP 10</h3>
+<div id="rank"></div>
+<button onclick="location.reload()">Chơi lại</button>
+</div>
+
+<script>
+let score=0,time=60,name="",run=false,combo=0,comboOn=false;
+const player=document.getElementById("player");
+
+function startGame(){
+ name=document.getElementById("name").value.trim();
+ if(!name){alert("Vui lòng nhập tên nhân viên!");return;}
+ document.getElementById("start").style.display="none";
+ run=true; spawn(); countdown();
+}
+
+function movePlayer(clientX) {
+  let x = clientX - 40; // Căn giữa ly theo con trỏ
+  let maxLeft = window.innerWidth - player.offsetWidth;
+  
+  if (x < 0) x = 0;
+  if (x > maxLeft) x = maxLeft;
+  
+  player.style.left = x + "px";
+}
+
+document.addEventListener("mousemove", e => {
+  if(run) movePlayer(e.clientX);
+});
+document.addEventListener("touchmove", e => {
+  if(run) movePlayer(e.touches[0].clientX);
+}, {passive: true});
+
+function speed(){ if(time>40)return 4; if(time>20)return 7; return 10; }
+
+function spawn(){
+ const loop=setInterval(()=>{
+  if(!run){clearInterval(loop);return;}
+  makeItem();
+ },400);
+}
+
+function makeItem() {
+  const good = [["⚫", 10], ["🟪", 15], ["🧀", 20], ["🎁", 100]];
+  // Tăng tỉ lệ xuất hiện Bom bằng cách lặp lại bom nhiều lần trong mảng
+  const bad = [["🧊", -10], ["🍋", -15], ["💣", -50], ["💣", -50], ["💣", -50]];
+  
+  // Tăng tỉ lệ xuất hiện vật phẩm xấu từ 30% lên 45% khi game trôi về cuối
+  let badChance = time > 30 ? 0.35 : 0.45;
+  const choose = Math.random() < badChance ? bad : good;
+  const d = choose[Math.floor(Math.random() * choose.length)];
+
+  const el = document.createElement("div");
+  el.className = "item";
+  el.innerHTML = d[0];
+  el.dataset.p = d[1];
+  
+  let startX = Math.random() * (window.innerWidth - 60);
+  el.style.left = startX + "px";
+  el.style.top = "0px";
+  document.body.appendChild(el);
+
+  let y = 0;
+  // Mỗi topping sẽ có một tần số và biên độ lắc lư ngẫu nhiên để tạo sự bất ngờ
+  const waveAmplitude = 15 + Math.random() * 20; // Độ rộng lắc lư qua lại (15px - 35px)
+  const waveFrequency = 0.05 + Math.random() * 0.05; // Tốc độ lắc lư qua lại
+  let waveStep = Math.random() * 100; // Điểm xuất phát ngẫu nhiên của chu kỳ sóng
+
+  const f = setInterval(() => {
+    if (!run) { clearInterval(f); el.remove(); return; }
+    
+    // Rơi xuống theo tốc độ game
+    y += speed(); 
+    el.style.top = y + "px";
+
+    // Di chuyển qua lại hình sin (lắc lư uốn lượn)
+    waveStep += waveFrequency;
+    let currentX = startX + Math.sin(waveStep) * waveAmplitude;
+    
+    // Giữ vật phẩm không lắc ra ngoài biên màn hình
+    if (currentX < 0) currentX = 0;
+    if (currentX > window.innerWidth - 60) currentX = window.innerWidth - 60;
+    el.style.left = currentX + "px";
+
+    const r = el.getBoundingClientRect();
+    const p = player.getBoundingClientRect();
+
+    // Kiểm tra va chạm với ly hứng
+    if (r.bottom > p.top && r.left < p.right && r.right > p.left && r.top < p.bottom) {
+      let pts = parseInt(el.dataset.p);
+      if (comboOn && pts > 0) pts *= 2;
+      score += pts;
+      document.getElementById("score").innerText = "Điểm: " + score;
+
+      if (pts > 0) { 
+        combo++; 
+        if (combo >= 5 && !comboOn) {
+          comboOn = true;
+          document.getElementById("combo").innerText = "🔥 COMBO x2"; 
+          setTimeout(() => {
+            comboOn = false;
+            combo = 0;
+            document.getElementById("combo").innerText = "";
+          }, 10000);
+        }
+      } else {
+        combo = 0; // Đụng phải bom hoặc quả xấu sẽ mất chuỗi combo
+      }
+
+      clearInterval(f); el.remove();
+    }
+    
+    // Xóa vật phẩm nếu rơi quá màn hình
+    if (y > window.innerHeight) { clearInterval(f); el.remove(); }
+  }, 20);
+}
+
+function countdown(){
+ const t=setInterval(()=>{
+  time--;
+  document.getElementById("timer").innerText=time;
+  if(time<=0){
+   clearInterval(t);
+   finish();
+  }
+ },1000);
+}
+
+function finish(){
+ run=false;
+ let title=score<200?"Nhân viên mới":score<400?"Chuyên gia topping":"Vua Topping 👑";
+
+ let ranks=JSON.parse(localStorage.getItem("anh_rank")||"[]");
+ ranks.push({name,score});
+ ranks.sort((a,b)=>b.score-a.score);
+ ranks=ranks.slice(0,10);
+ localStorage.setItem("anh_rank",JSON.stringify(ranks));
+
+ document.getElementById("result").innerHTML=`<h2>${name}</h2><h3>${score} điểm</h3><h3>${title}</h3>`;
+ document.getElementById("rank").innerHTML=ranks.map((r,i)=>`${i+1}. ${r.name} - ${r.score} điểm`).join("<br>");
+ document.getElementById("end").style.display="flex";
+}
+</script>
+</body>
+</html>
